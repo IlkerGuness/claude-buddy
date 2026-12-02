@@ -34,6 +34,7 @@ final class DesktopWatcher {
 
     func start() {
         guard !Self.disabled, timer == nil else { return }
+        removeFile()      // a file left by an earlier run (quit or crash mid-answer) would stick on "working"
         timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in self?.kick() }
         RunLoop.main.add(timer!, forMode: .common)
     }
@@ -55,7 +56,10 @@ final class DesktopWatcher {
             if !state.isEmpty { removeFile(); state = "" }
             return
         }
-        guard AXIsProcessTrusted() else { return }    // no Accessibility permission yet
+        guard AXIsProcessTrusted() else {             // no Accessibility permission (yet): show nothing
+            if !state.isEmpty { removeFile(); state = "" }
+            return
+        }
 
         let dumpRequest = dumpDir.appendingPathComponent("ax-dump-request")
         let wantDump = FileManager.default.fileExists(atPath: dumpRequest.path)
