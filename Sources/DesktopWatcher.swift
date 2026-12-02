@@ -5,9 +5,10 @@ import ApplicationServices
 //
 // Chat and Cowork don't run Claude Code hooks, so nothing tells us what they're doing.
 // Instead this reads the Claude app's window through Accessibility (the same permission
-// used to type commands): a visible "Stop" button means Claude is answering, an
-// "Allow / Approve" button means it is waiting for you. The result is written as one more
-// session file in ~/.claude/claudebar/sessions, so the rest of the app needs no changes.
+// used to type commands): a visible "Stop" button, or a chat marked "Running" in the sidebar,
+// means Claude is answering, and an "Allow / Approve" button means it is waiting for you.
+// The result is written as one more session file in ~/.claude/claudebar/sessions, so the rest
+// of the app needs no changes.
 //
 // Turn off:   defaults write com.touchbarclaude.app disableDesktopWatcher -bool YES
 // Debug dump: create an empty file ~/.claude/claudebar/ax-dump-request; within a second the
@@ -129,17 +130,19 @@ final class DesktopWatcher {
         var result = Scan()
         var stack: [(AXUIElement, Int)] = children(appEl, kAXWindowsAttribute).map { ($0, 0) }
         var budget = 8000
+        var buttons = 0
         while budget > 0, let item = stack.popLast() {
             let (el, depth) = item
             budget -= 1
             let role = string(el, kAXRoleAttribute)
             if role == "AXButton" {
+                buttons += 1
                 let label = [string(el, kAXTitleAttribute), string(el, kAXDescriptionAttribute),
                              string(el, kAXHelpAttribute), string(el, "AXIdentifier")]
                     .filter { !$0.isEmpty }.joined(separator: " | ")
                 let l = label.lowercased()
                 if dump && !label.isEmpty { result.dump.append(label) }
-                if Self.isStop(l) { result.working = true }
+                if Self.isStop(l) || Self.isRunningChat(label) { result.working = true }
                 if Self.isPermission(l) { result.waiting = true }
                 if !dump && result.waiting { break }   // waiting wins over working, nothing left to learn
             }
@@ -148,12 +151,20 @@ final class DesktopWatcher {
             }
         }
         if !stack.isEmpty { result.complete = false }   // ran out of budget before seeing everything
+        // A hidden, minimized or covered window can come back nearly empty: that tells us nothing.
+        if buttons < 5 { result.complete = false }
         return result
     }
 
     static func isStop(_ l: String) -> Bool {
         l.hasPrefix("stop") || l.contains("stop response") || l.contains("stop generating")
             || l.contains("durdur")
+    }
+
+    /// The sidebar adds "Running" to a chat while Claude is answering in it, so this keeps working
+    /// while you type your next message (the Stop button turns into Send) and for chats in the background.
+    static func isRunningChat(_ label: String) -> Bool {
+        label.hasSuffix(" Running")
     }
 
     static func isPermission(_ l: String) -> Bool {
