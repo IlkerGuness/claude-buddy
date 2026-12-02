@@ -574,6 +574,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NS
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        DesktopWatcher.shared.start()   // chat / Cowork in the Claude app (experimental)
         let titleFont = NSFont.systemFont(ofSize: 14, weight: .semibold)
         Renderer.workingTitleWidth = SpinnerVerbs.all
             .map { NSAttributedString(string: $0 + "...", attributes: [.font: titleFont]).size().width }
