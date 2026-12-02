@@ -27,6 +27,11 @@ final class DesktopWatcher {
     private var since = 0.0         // when that state began
     private var workStart = 0.0     // when the current answer began
     private var lastWrite = 0.0
+    private var lastSeenBusy = 0.0  // last time a Stop / Allow button was seen
+
+    /// How long the Stop button must stay gone before we call it done. The Claude window
+    /// briefly re-renders between steps, and one missed scan shouldn't end a long answer.
+    static let doneAfter: Double = 4
 
     static var disabled: Bool { UserDefaults.standard.bool(forKey: "disableDesktopWatcher") }
 
@@ -58,6 +63,7 @@ final class DesktopWatcher {
         }
         guard AXIsProcessTrusted() else {             // no Accessibility permission (yet): show nothing
             if !state.isEmpty { removeFile(); state = "" }
+            Self.askForPermissionOnce()
             return
         }
 
@@ -73,10 +79,14 @@ final class DesktopWatcher {
             try? FileManager.default.removeItem(at: dumpRequest)
         }
 
+        let busyBefore = state == "working" || state == "waiting"
+        if scan.working || scan.waiting { lastSeenBusy = now }
+
         let next: String
         if scan.waiting { next = "waiting" }
         else if scan.working { next = "working" }
-        else if state == "working" || state == "waiting" { next = "done" }
+        else if busyBefore && (!scan.complete || now - lastSeenBusy < Self.doneAfter) { next = state }   // not sure yet
+        else if busyBefore { next = "done" }
         else if state == "done" && now - since < StatusModel.doneHold { next = "done" }
         else { next = "idle" }
 
@@ -92,9 +102,21 @@ final class DesktopWatcher {
         }
     }
 
+    /// Someone who only uses chat never clicks a command, so they'd never see the Accessibility prompt.
+    /// Ask macOS to show it once (ever) while the Claude app is open; after that it's in System Settings.
+    private static func askForPermissionOnce() {
+        let key = "desktopWatcherAskedAccessibility"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        DispatchQueue.main.async {
+            let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+            _ = AXIsProcessTrustedWithOptions(opts)
+        }
+    }
+
     // MARK: Reading the Claude window
 
-    private struct Scan { var working = false; var waiting = false; var dump: [String] = [] }
+    private struct Scan { var working = false; var waiting = false; var complete = true; var dump: [String] = [] }
 
     private func scanWindows(pid: pid_t, dump: Bool) -> Scan {
         let appEl = AXUIElementCreateApplication(pid)
@@ -119,12 +141,13 @@ final class DesktopWatcher {
                 if dump && !label.isEmpty { result.dump.append(label) }
                 if Self.isStop(l) { result.working = true }
                 if Self.isPermission(l) { result.waiting = true }
-                if !dump && result.working && result.waiting { break }
+                if !dump && result.waiting { break }   // waiting wins over working, nothing left to learn
             }
             if depth < 80 {
                 for c in children(el, kAXChildrenAttribute) { stack.append((c, depth + 1)) }
             }
         }
+        if !stack.isEmpty { result.complete = false }   // ran out of budget before seeing everything
         return result
     }
 
