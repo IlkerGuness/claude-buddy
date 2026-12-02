@@ -201,6 +201,17 @@ You can also turn Claude Buddy off in Privacy & Security → Accessibility on th
 
 <br>
 
+### Chat and Cowork in the Claude app (experimental)
+
+Chat and Cowork don't run Claude Code hooks, so on the Mac, Claude Buddy reads the Claude app's window through Accessibility instead (the same permission used to type commands). A visible **Stop response** button means Claude is answering, and an **Allow / Approve** button means it is waiting for you. The mascot then works, shows done and goes idle just like it does for Claude Code.
+
+- It only sees the conversation that is open on screen.
+- It goes by the app's button labels, so an update to the Claude app may need the labels in `Sources/DesktopWatcher.swift` adjusted.
+- To see what it finds, create an empty `~/.claude/claudebar/ax-dump-request` file; within a second it lists every button label it can see in `~/.claude/claudebar/ax-buttons.txt`.
+- To turn it off: `defaults write com.touchbarclaude.app disableDesktopWatcher -bool YES`
+
+<br>
+
 ## How it works
 
 - Claude Code's **hooks** tell Claude Buddy what each session is doing: `hooks/claudebar-hook.sh` on the Mac, `ClaudeBuddy.exe --hook` on Windows. Both write the same files to `~/.claude/claudebar`.
@@ -209,7 +220,7 @@ You can also turn Claude Buddy off in Privacy & Security → Accessibility on th
 
 | Where | What's in it |
 |---|---|
-| `Sources/` | The Mac app (Swift): `main.swift` (Touch Bar, pages, menu), `Island.swift` (top of the screen), `Mascot.swift` (the mascot), `Commands.swift`, `Stats.swift`, `Details.swift`, `Desktop.swift`, `Presence.swift`, `Updater.swift` |
+| `Sources/` | The Mac app (Swift): `main.swift` (Touch Bar, pages, menu), `Island.swift` (top of the screen), `Mascot.swift` (the mascot), `Commands.swift`, `Stats.swift`, `Details.swift`, `Desktop.swift`, `DesktopWatcher.swift` (chat and Cowork, experimental), `Presence.swift`, `Updater.swift` |
 | `hooks/`, `install.sh`, `build.sh` | The Mac hooks and installer |
 | `windows/ClaudeBuddy/` | The Windows app (C#, WPF): `Pill.cs`, `TrayApp.cs`, `Hook.cs`, `StatusModel.cs`, `Commands.cs`, `Stats.cs`, `Updater.cs`, `Setup.cs` |
 | `windows/tools/export-sprites.sh` | Renders the Mac mascot's animations into sprite sheets for Windows |
