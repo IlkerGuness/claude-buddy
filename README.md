@@ -203,11 +203,11 @@ You can also turn Claude Buddy off in Privacy & Security → Accessibility on th
 
 ### Chat and Cowork in the Claude app (experimental)
 
-Chat and Cowork don't run Claude Code hooks, so on the Mac, Claude Buddy reads the Claude app's window through Accessibility instead (the same permission used to type commands). A visible **Stop response** button means Claude is answering, and an **Allow / Approve** button means it is waiting for you. The mascot then works, shows done and goes idle just like it does for Claude Code.
+Chat and Cowork don't run Claude Code hooks, so on the Mac, Claude Buddy reads the Claude app's window through Accessibility instead (the same permission used to type commands). A visible **Stop response** button, or a chat marked **Running** in the sidebar, means Claude is answering, and an **Allow / Approve** button means it is waiting for you. The mascot then works, shows done and goes idle just like it does for Claude Code.
 
 - It needs the Accessibility permission. If you only use chat, it asks for it once by itself; if the mascot stays on Ready while Claude answers, turn on Claude Buddy in **System Settings → Privacy & Security → Accessibility**.
 - Upgraded from Touchbar Claude and it still stays on Ready? The old app's entry can block the new one: run `tccutil reset Accessibility com.touchbarclaude.app`, allow Claude Buddy again, and run `./make-signing-cert.sh` once so the permission survives rebuilds.
-- It only sees the conversation that is open on screen.
+- It follows the conversation that is open, plus any chat the sidebar marks as **Running** (so it keeps working while you type, and for chats in the background when the sidebar is open).
 - It goes by the app's button labels, so an update to the Claude app may need the labels in `Sources/DesktopWatcher.swift` adjusted.
 - To see what it finds, create an empty `~/.claude/claudebar/ax-dump-request` file; within a second it lists every button label it can see in `~/.claude/claudebar/ax-buttons.txt`.
 - To turn it off: `defaults write com.touchbarclaude.app disableDesktopWatcher -bool YES`
